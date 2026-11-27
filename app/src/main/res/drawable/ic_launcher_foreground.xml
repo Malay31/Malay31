@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle shadow under document -->
+    <path
+        android:fillColor="#26000000"
+        android:pathData="M34,29 L62,29 L76,43 L76,81 C76,83.2 74.2,85 72,85 L34,85 C31.8,85 30,83.2 30,81 L30,33 C30,30.8 31.8,29 34,29 Z" />
+
+    <!-- Crisp white PDF document page inside 66dp safe zone -->
+    <path
+        android:fillColor="#FFFDF9"
+        android:pathData="M33,27 L61,27 L75,41 L75,79 C75,81.2 73.2,83 71,83 L33,83 C30.8,83 29,81.2 29,79 L29,31 C29,28.8 30.8,27 33,27 Z" />
+
+    <!-- Folded top-right corner -->
+    <path
+        android:fillColor="#FFCDD2"
+        android:pathData="M61,27 L61,37 C61,39.2 62.8,41 65,41 L75,41 Z" />
+
+    <!-- Document summary text lines -->
+    <path
+        android:fillColor="#B71C1C"
+        android:pathData="M37,48 L67,48 C68.1,48 69,48.9 69,50 C69,51.1 68.1,52 67,52 L37,52 C35.9,52 35,51.1 35,50 C35,48.9 35.9,48 37,48 Z" />
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M37,57 L67,57 C68.1,57 69,57.9 69,59 C69,60.1 68.1,61 67,61 L37,61 C35.9,61 35,60.1 35,59 C35,57.9 35.9,57 37,57 Z" />
+    <path
+        android:fillColor="#E57373"
+        android:pathData="M37,66 L57,66 C58.1,66 59,66.9 59,68 C59,69.1 58.1,70 57,70 L37,70 C35.9,70 35,69.1 35,68 C35,66.9 35.9,66 37,66 Z" />
+
+    <!-- AI Sparkle accent badge bottom-right of page -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M66,64 L67.6,68.4 L72,70 L67.6,71.6 L66,76 L64.4,71.6 L60,70 L64.4,68.4 Z" />
+</vector>

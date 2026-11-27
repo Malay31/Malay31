@@ -1,0 +1,6 @@
+{
+  "name": "Folio PDF",
+  "description": "Ad-free local PDF reader with AI document summarization and Q&A chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
