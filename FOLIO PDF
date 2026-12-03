@@ -1,0 +1,450 @@
+// ============================================================================
+// FILE: app/src/main/java/com/example/ui/screens/PdfEditOverlay.kt
+// ============================================================================
+package com.example.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.BorderColor
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.pdf.PdfPageEditData
+import com.example.pdf.PdfPageSize
+import com.example.pdf.PdfPaperTemplate
+import com.example.pdf.PdfStrokeAnnotation
+import com.example.pdf.PdfTextAnnotation
+import com.example.ui.state.EditToolMode
+import com.example.ui.state.PdfEditUiState
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+private val PEN_COLORS = listOf(
+    Color(0xFF1C1917), // Ink Black
+    Color(0xFFB71C1C), // Crimson
+    Color(0xFF1D4ED8), // Cobalt Blue
+    Color(0xFF15803D)  // Forest Green
+)
+
+private val HIGHLIGHT_COLORS = listOf(
+    Color(0xFFFACC15), // Sunny Yellow
+    Color(0xFF4ADE80), // Mint Green
+    Color(0xFFFB7185)  // Rose Pink
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PdfEditOverlay(
+    documentName: String,
+    originalPageCount: Int,
+    pageSizes: List<PdfPageSize>,
+    editState: PdfEditUiState,
+    onSelectPage: (Int) -> Unit,
+    onAddBlankPage: (PdfPaperTemplate) -> Unit,
+    onAddStroke: (Int, PdfStrokeAnnotation) -> Unit,
+    onAddTextNote: (Int, PdfTextAnnotation) -> Unit,
+    onUpdateTextNotePosition: (Int, String, Float, Float) -> Unit,
+    onUpdateTextNoteContent: (Int, String, String, Int, Float) -> Unit,
+    onDeleteTextNote: (Int, String) -> Unit,
+    onUndo: (Int) -> Unit,
+    onClearPage: (Int) -> Unit,
+    onRenameDocument: (String) -> Unit,
+    onSave: (saveAsCopy: Boolean) -> Unit,
+    onCancel: () -> Unit
+) {
+    var toolMode by remember { mutableStateOf(EditToolMode.PEN) }
+    var penColor by remember { mutableStateOf(PEN_COLORS.first()) }
+    var highlightColor by remember { mutableStateOf(HIGHLIGHT_COLORS.first()) }
+    var penStrokeRatio by remember { mutableFloatStateOf(0.0055f) }
+
+    var showAddPageMenu by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var pendingTextAnchor by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var editingTextNote by remember { mutableStateOf<PdfTextAnnotation?>(null) }
+
+    val totalPages = editState.totalPageCount(originalPageCount)
+    val pageIdx = editState.editingPageIndex.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
+    val pageEdits = editState.editsByPage[pageIdx] ?: PdfPageEditData()
+    val addedTemplateForCurrentPage = if (pageIdx >= originalPageCount) {
+        editState.addedPagesTemplates.getOrNull(pageIdx - originalPageCount) ?: PdfPaperTemplate.BLANK
+    } else {
+        null
+    }
+
+    val currentPageAspect = remember(pageIdx, pageSizes) {
+        val sz = pageSizes.getOrNull(pageIdx) ?: pageSizes.lastOrNull()
+        if (sz != null && sz.height > 0) {
+            (sz.width.toFloat() / sz.height.toFloat()).coerceIn(0.55f, 1.6f)
+        } else {
+            595f / 842f
+        }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                ),
+                navigationIcon = {
+                    IconButton(
+                        onClick = onCancel,
+                        enabled = !editState.isSaving,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("cancel_edit_pdf_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Cancel editing"
+                        )
+                    }
+                },
+                title = {
+                    Column {
+                        Text(
+                            text = documentName,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Editing Page ${pageIdx + 1} of $totalPages",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { showRenameDialog = true },
+                        enabled = !editState.isSaving,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("rename_pdf_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DriveFileRenameOutline,
+                            contentDescription = "Rename PDF"
+                        )
+                    }
+
+                    Button(
+                        onClick = { onSave(false) },
+                        enabled = !editState.isSaving,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .minimumInteractiveComponentSize()
+                            .testTag("save_edited_pdf_button")
+                    ) {
+                        if (editState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save PDF", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            EditToolsDock(
+                toolMode = toolMode,
+                penColor = penColor,
+                highlightColor = highlightColor,
+                penStrokeRatio = penStrokeRatio,
+                canUndo = editState.undoHistoryByPage[pageIdx].orEmpty().isNotEmpty(),
+                hasPageMarks = pageEdits.strokes.isNotEmpty() || pageEdits.textNotes.isNotEmpty(),
+                onSelectTool = { toolMode = it },
+                onSelectPenColor = { penColor = it },
+                onSelectHighlightColor = { highlightColor = it },
+                onSelectStrokeWidth = { penStrokeRatio = it },
+                onQuickAddText = {
+                    pendingTextAnchor = 0.14f to 0.22f
+                },
+                onUndo = { onUndo(pageIdx) },
+                onClearPage = { onClearPage(pageIdx) }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Page switcher + Add Page bar
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { onSelectPage(pageIdx - 1) },
+                            enabled = pageIdx > 0 && !editState.isSaving,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
+                                contentDescription = "Previous page"
+                            )
+                        }
+                        Text(
+                            text = "Page ${pageIdx + 1}/$totalPages",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        IconButton(
+                            onClick = { onSelectPage(pageIdx + 1) },
+                            enabled = pageIdx < totalPages - 1 && !editState.isSaving,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                                contentDescription = "Next page"
+                            )
+                        }
+                    }
+
+                    Box {
+                        OutlinedButton(
+                            onClick = { showAddPageMenu = true },
+                            enabled = !editState.isSaving,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("add_page_in_editor_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.NoteAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("+ Page", style = MaterialTheme.typography.labelMedium)
+                        }
+                        DropdownMenu(
+                            expanded = showAddPageMenu,
+                            onDismissRequest = { showAddPageMenu = false }
+                        ) {
+                            listOf(
+                                PdfPaperTemplate.BLANK,
+                                PdfPaperTemplate.LINED,
+                                PdfPaperTemplate.GRID
+                            ).forEach { template ->
+                                DropdownMenuItem(
+                                    text = { Text("Add ${template.label} Page") },
+                                    leadingIcon = {
+                                        Icon(imageVector = Icons.Filled.Add, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        showAddPageMenu = false
+                                        onAddBlankPage(template)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (editState.editErrorMessage != null) {
+                Text(
+                    text = editState.editErrorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            // Hint banner for current tool
+            Text(
+                text = when (toolMode) {
+                    EditToolMode.PEN -> "Draw or sign anywhere on the page"
+                    EditToolMode.HIGHLIGHTER -> "Drag across text to highlight"
+                    EditToolMode.TEXT -> "Tap anywhere on the page to write text (drag notes to move)"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp)
+            )
+
+            // Interactive PDF Page Canvas
+            BoxWithConstraints(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                EditablePageCanvas(
+                    pageIdx = pageIdx,
+                    aspectRatio = currentPageAspect,
+                    pageBitmap = editState.currentPageBitmap,
+                    isLoadingBitmap = editState.isLoadingPageBitmap,
+                    addedTemplate = addedTemplateForCurrentPage,
+                    pageEdits = pageEdits,
+                    toolMode = toolMode,
+                    activeColor = if (toolMode == EditToolMode.HIGHLIGHTER) highlightColor else penColor,
+                    activeStrokeRatio = if (toolMode == EditToolMode.HIGHLIGHTER) 0.032f else penStrokeRatio,
+                    onCommitStroke = { stroke -> onAddStroke(pageIdx, stroke) },
+                    onTapToWrite = { xRatio, yRatio ->
+                        pendingTextAnchor = xRatio to yRatio
+                    },
+                    onDragTextNote = { noteId, nx, ny ->
+                        onUpdateTextNotePosition(pageIdx, noteId, nx, ny)
+                    },
+                    onTapTextNote = { note ->
+                        editingTextNote = note
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(currentPageAspect, matchHeightConstraintsFirst = maxWidth / maxHeight > currentPageAspect)
+                )
+            }
+        }
+    }
+
+    // Rename PDF Dialog
+    if (showRenameDialog) {
+        var nameInput by remember(documentName) {
+            mutableStateOf(documentName.removeSuffix(".pdf"))
+        }
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("Rename PDF") },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    label = { Text("Document Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameDocument(nameInput)
+                        showRenameDialog = false
+                    }
+                ) {
+                    Text("Save Name")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // New Text Note Dialog
+    val anchor = pendingTextAnchor
+    
